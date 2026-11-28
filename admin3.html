@@ -1,1 +1,357 @@
 
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Admin – Napló</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 30px 18px;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+  background: #10131b;
+  color: #f5f5f5;
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+button {
+  padding: 11px 17px;
+  border: none;
+  border-radius: 9px;
+  background: #ffd166;
+  color: #10131b;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0 15px;
+  border-radius: 9px;
+  border: 1px solid #30394d;
+  background: #10131b;
+  color: white;
+}
+
+.panel {
+  background: #1a2030;
+  border: 1px solid #30394d;
+  border-radius: 15px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+#login {
+  max-width: 400px;
+  margin: 80px auto;
+}
+
+#dashboard {
+  display: none;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.stat {
+  background: #1a2030;
+  border: 1px solid #30394d;
+  padding: 22px;
+  border-radius: 14px;
+}
+
+.stat span {
+  color: #aab4c8;
+  font-size: 14px;
+}
+
+.stat h2 {
+  font-size: 30px;
+  margin: 10px 0 0;
+  color: #ffd166;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+th, td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid #30394d;
+  font-size: 14px;
+}
+
+th {
+  color: #ffd166;
+}
+
+.muted {
+  color: #9daac0;
+  font-size: 13px;
+}
+
+#status {
+  color: #ffd166;
+  margin-top: 15px;
+}
+
+.error {
+  color: #ff7777;
+}
+
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <section id="login" class="panel">
+    <h1>Admin belépés 🔐</h1>
+    <p class="muted">QR-beolvasási napló kezelése</p>
+
+    <form id="loginForm">
+      <label>E-mail cím</label>
+      <input id="email" type="email" required>
+
+      <label>Jelszó</label>
+      <input id="password" type="password" required>
+
+      <button type="submit">Bejelentkezés</button>
+    </form>
+
+    <p id="loginStatus"></p>
+  </section>
+
+  <section id="dashboard">
+
+    <header>
+      <div>
+        <h1>QR Admin Dashboard</h1>
+        <p class="muted">Beolvasási előzmények</p>
+      </div>
+
+      <div>
+        <button onclick="loadLogs()">Frissítés ↻</button>
+        <button onclick="logout()">Kilépés</button>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat">
+        <span>Összes beolvasás</span>
+        <h2 id="total">0</h2>
+      </div>
+
+      <div class="stat">
+        <span>Telefon / tablet</span>
+        <h2 id="phones">0</h2>
+      </div>
+
+      <div class="stat">
+        <span>Számítógép</span>
+        <h2 id="computers">0</h2>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Beolvasási előzmények</h2>
+
+      <input
+        id="search"
+        type="text"
+        placeholder="Keresés eszköz vagy böngésző szerint..."
+        oninput="renderLogs()"
+      >
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Dátum</th>
+              <th>Időpont</th>
+              <th>Eszköz</th>
+              <th>Böngésző</th>
+            </tr>
+          </thead>
+
+          <tbody id="logs"></tbody>
+        </table>
+      </div>
+
+      <p id="status" class="muted">Betöltés...</p>
+    </div>
+
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL =
+  "https://nhmlibffxudxzzejrtoo.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_6oPfpKEkwbtM5dT1d6onoA_u7LD-80Y";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let allLogs = [];
+
+const loginBox = document.getElementById("login");
+const dashboard = document.getElementById("dashboard");
+
+document.getElementById("loginForm")
+.addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const status = document.getElementById("loginStatus");
+  status.textContent = "Bejelentkezés...";
+
+  const { error } = await db.auth.signInWithPassword({
+    email: document.getElementById("email").value,
+    password: document.getElementById("password").value
+  });
+
+  if (error) {
+    status.textContent = "Hibás belépési adatok!";
+    status.className = "error";
+    return;
+  }
+
+  status.textContent = "";
+  await checkLogin();
+});
+
+async function checkLogin() {
+  const { data } = await db.auth.getSession();
+
+  if (data.session) {
+    loginBox.style.display = "none";
+    dashboard.style.display = "block";
+    await loadLogs();
+  } else {
+    loginBox.style.display = "block";
+    dashboard.style.display = "none";
+  }
+}
+
+async function loadLogs() {
+  const status = document.getElementById("status");
+  status.textContent = "Adatok betöltése...";
+
+  const { data, error } = await db
+    .from("qr_scans")
+    .select("id, scanned_at, device, browser")
+    .order("scanned_at", { ascending: false });
+
+  if (error) {
+    status.textContent = "Hiba: " + error.message;
+    return;
+  }
+
+  allLogs = data || [];
+
+  document.getElementById("total").textContent =
+    allLogs.length;
+
+  document.getElementById("phones").textContent =
+    allLogs.filter(x =>
+      x.device === "Mobiltelefon / tablet"
+    ).length;
+
+  document.getElementById("computers").textContent =
+    allLogs.filter(x =>
+      x.device === "Számítógép"
+    ).length;
+
+  renderLogs();
+}
+
+function renderLogs() {
+  const tbody = document.getElementById("logs");
+  const search = document.getElementById("search")
+    .value.toLowerCase();
+
+  tbody.replaceChildren();
+
+  const filtered = allLogs.filter(item =>
+    (item.device || "").toLowerCase().includes(search) ||
+    (item.browser || "").toLowerCase().includes(search)
+  );
+
+  filtered.forEach(item => {
+    const date = new Date(item.scanned_at);
+
+    const row = document.createElement("tr");
+
+    const values = [
+      date.toLocaleDateString("hu-HU"),
+      date.toLocaleTimeString("hu-HU"),
+      item.device || "Ismeretlen",
+      item.browser || "Ismeretlen"
+    ];
+
+    values.forEach(value => {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
+
+    tbody.appendChild(row);
+  });
+
+  document.getElementById("status").textContent =
+    filtered.length + " beolvasás megjelenítve.";
+}
+
+async function logout() {
+  await db.auth.signOut();
+  allLogs = [];
+  checkLogin();
+}
+
+checkLogin();
+</script>
+
+</body>
+</html>
