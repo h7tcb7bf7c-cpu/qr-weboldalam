@@ -87,9 +87,11 @@
       SUPABASE_KEY
     );
 
-    // LÁTOGATÁS NAPLÓZÁSA
-
     async function naplozas() {
+      const status = document.getElementById("naploStatus");
+
+      status.textContent = "Látogatás rögzítése...";
+
       const ua = navigator.userAgent;
 
       const device = /Android|iPhone|iPad|iPod/i.test(ua)
@@ -106,69 +108,75 @@
       let city = null;
       let country = null;
 
-      const status = document.getElementById("naploStatus");
-
-      status.textContent = "Látogatás rögzítése...";
-
-      // IP-ALAPÚ HELYMEGHATÁROZÁS
-
+      // IP-alapú helyadat lekérése
       try {
-        const response = await fetch("https://ipwho.is/");
+        const response = await fetch("https://ipwho.is/", {
+          cache: "no-store"
+        });
 
         if (!response.ok) {
-          throw new Error("Helyadat-lekérdezési hiba");
+          throw new Error("HTTP hiba: " + response.status);
         }
 
         const location = await response.json();
 
+        console.log("IPWho.is válasz:", {
+          success: location.success,
+          city: location.city,
+          country: location.country,
+          message: location.message
+        });
+
         if (location.success === true) {
           city = location.city || null;
           country = location.country || null;
+        } else {
+          console.warn("Helyadat nem érhető el:", location.message);
         }
 
       } catch (error) {
-        console.error("Helyadat hiba:", error);
+        console.error("Helyadat lekérési hiba:", error);
       }
 
-      // ADATOK MENTÉSE SUPABASE-BE
-
+      // Supabase mentés
       try {
-        const { error } = await db
+        const { data, error } = await db
           .from("qr_scans")
           .insert({
-            device: device,
-            browser: browser,
+            device,
+            browser,
             user_agent: ua,
-            city: city,
-            country: country
-          });
+            city,
+            country
+          })
+          .select();
 
         if (error) {
           throw error;
         }
 
-        status.textContent = "Látogatás sikeresen rögzítve!";
+        console.log("Sikeres mentés:", data);
+        console.log("Mentett város:", city);
+        console.log("Mentett ország:", country);
 
-        console.log("Naplózás sikeres!");
-        console.log("Város:", city);
-        console.log("Ország:", country);
+        status.textContent =
+          "Látogatás sikeresen rögzítve!";
 
       } catch (error) {
-        status.textContent = "Naplózási hiba történt.";
-        console.error("Supabase hiba:", error.message);
+        console.error("Supabase mentési hiba:", error);
+
+        status.textContent =
+          "Naplózási hiba történt.";
       }
     }
 
-    // KÉP MEGJELENÍTÉSE
-
+    // Kép megjelenítése kattintásra
     function kep() {
       document.getElementById("kep").style.display = "block";
     }
 
-    // OLDAL BETÖLTÉSEKOR NAPLÓZÁS
-
+    // Naplózás oldalbetöltéskor
     naplozas();
-
   </script>
 </body>
 </html>
