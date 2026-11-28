@@ -169,7 +169,8 @@ th {
 
       <div>
         <button onclick="loadLogs()">Frissítés ↻</button>
-        <button onclick="logout()">Kilépés</button>
+<button onclick="deleteAll()" style="background:#ff7777;">Összes törlése</button>
+<button onclick="logout()">Kilépés</button>
       </div>
     </header>
 
@@ -372,7 +373,23 @@ tbody.appendChild(row);
   document.getElementById("status").textContent =
     filtered.length + " beolvasás megjelenítve.";
 }
+                   
+async function deleteAll() {
+  if (!confirm("Biztosan törlöd az ÖSSZES beolvasást?")) return;
 
+  const { error } = await db
+    .from("qr_scans")
+    .delete()
+    .gt("id", 0);
+
+  if (error) {
+    alert("Hiba történt: " + error.message);
+  } else {
+    alert("Minden bejegyzés törölve!");
+    await loadLogs();
+  }
+}
+  
 async function logout() {
   await db.auth.signOut();
   allLogs = [];
