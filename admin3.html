@@ -281,7 +281,7 @@ async function loadLogs() {
 
   const { data, error } = await db
     .from("qr_scans")
-    .select("id, scanned_at, device, browser")
+    .select("id, scanned_at, device, browser, city, country")
     .order("scanned_at", { ascending: false });
 
   if (error) {
