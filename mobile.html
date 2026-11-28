@@ -64,9 +64,13 @@
     </div>
 
     <p class="info">
-      Az oldal a látogatás időpontját, valamint
-      az eszköz és böngésző típusát naplózza.
+      Az oldal a látogatás időpontját, az eszköz és böngésző
+      típusát, valamint az IP-cím alapján becsült várost
+      és országot naplózza. A helyadat-lekérdezéshez
+      külső szolgáltatást használunk.
     </p>
+
+    <p id="naploStatus" class="info"></p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -83,53 +87,14 @@
       SUPABASE_KEY
     );
 
-    async function naplozas() 
-async function naplozas() {
-  const ua = navigator.userAgent;
+    // LÁTOGATÁS NAPLÓZÁSA
 
-  const device = /Android|iPhone|iPad|iPod/i.test(ua)
-    ? "Mobiltelefon / tablet"
-    : "Számítógép";
+    async function naplozas() {
+      const ua = navigator.userAgent;
 
-  let browser = "Egyéb böngésző";
-
-  if (ua.includes("Edg/")) browser = "Edge";
-  else if (ua.includes("Chrome/")) browser = "Chrome";
-  else if (ua.includes("Firefox/")) browser = "Firefox";
-  else if (ua.includes("Safari/")) browser = "Safari";
-
-  let city = null;
-  let country = null;
-
-  try {
-    const response = await fetch("https://ipwho.is/");
-    const location = await response.json();
-
-    if (location.success) {
-      city = location.city || null;
-      country = location.country || null;
-    }
-  } catch (error) {
-    console.log("Helyadat nem érhető el.");
-  }
-
-  const { error } = await db
-    .from("qr_scans")
-    .insert({
-      device,
-      browser,
-      user_agent: ua,
-      city,
-      country
-    });
-
-  if (error) {
-    console.error("Naplózási hiba:", error.message);
-  } else {
-    console.log("Beolvasás elmentve!");
-  }
-}
-
+      const device = /Android|iPhone|iPad|iPod/i.test(ua)
+        ? "Mobiltelefon / tablet"
+        : "Számítógép";
 
       let browser = "Egyéb böngésző";
 
@@ -138,26 +103,72 @@ async function naplozas() {
       else if (ua.includes("Firefox/")) browser = "Firefox";
       else if (ua.includes("Safari/")) browser = "Safari";
 
-      const { error } = await db
-        .from("qr_scans")
-        .insert({
-          device: device,
-          browser: browser,
-          user_agent: ua
-        });
+      let city = null;
+      let country = null;
 
-      if (error) {
-        console.error("Naplózási hiba:", error.message);
-      } else {
-        console.log("Látogatás sikeresen rögzítve!");
+      const status = document.getElementById("naploStatus");
+
+      status.textContent = "Látogatás rögzítése...";
+
+      // IP-ALAPÚ HELYMEGHATÁROZÁS
+
+      try {
+        const response = await fetch("https://ipwho.is/");
+
+        if (!response.ok) {
+          throw new Error("Helyadat-lekérdezési hiba");
+        }
+
+        const location = await response.json();
+
+        if (location.success === true) {
+          city = location.city || null;
+          country = location.country || null;
+        }
+
+      } catch (error) {
+        console.error("Helyadat hiba:", error);
+      }
+
+      // ADATOK MENTÉSE SUPABASE-BE
+
+      try {
+        const { error } = await db
+          .from("qr_scans")
+          .insert({
+            device: device,
+            browser: browser,
+            user_agent: ua,
+            city: city,
+            country: country
+          });
+
+        if (error) {
+          throw error;
+        }
+
+        status.textContent = "Látogatás sikeresen rögzítve!";
+
+        console.log("Naplózás sikeres!");
+        console.log("Város:", city);
+        console.log("Ország:", country);
+
+      } catch (error) {
+        status.textContent = "Naplózási hiba történt.";
+        console.error("Supabase hiba:", error.message);
       }
     }
 
-    naplozas();
+    // KÉP MEGJELENÍTÉSE
 
     function kep() {
       document.getElementById("kep").style.display = "block";
     }
+
+    // OLDAL BETÖLTÉSEKOR NAPLÓZÁS
+
+    naplozas();
+
   </script>
 </body>
 </html>
