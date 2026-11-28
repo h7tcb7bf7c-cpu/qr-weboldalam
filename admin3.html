@@ -208,6 +208,9 @@ th {
               <th>Időpont</th>
               <th>Eszköz</th>
               <th>Böngésző</th>
+              <th>Város</th>
+              <th>Ország</td>
+              <th>Művelet</th>
             </tr>
           </thead>
 
@@ -325,11 +328,13 @@ function renderLogs() {
     const row = document.createElement("tr");
 
     const values = [
-      date.toLocaleDateString("hu-HU"),
-      date.toLocaleTimeString("hu-HU"),
-      item.device || "Ismeretlen",
-      item.browser || "Ismeretlen"
-    ];
+  date.toLocaleDateString("hu-HU"),
+  date.toLocaleTimeString("hu-HU"),
+  item.device || "Ismeretlen",
+  item.browser || "Ismeretlen",
+  item.city || "Ismeretlen hely",
+  item.country || "Ismeretlen"
+];
 
     values.forEach(value => {
       const cell = document.createElement("td");
