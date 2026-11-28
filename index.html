@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR-kód megnyitása</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font-family: Arial, sans-serif; color: #f5f5f5;
+      background: #10131b;
+    }
+    main {
+      width: min(92%, 460px); padding: 38px 28px; text-align: center;
+      background: #1a2030; border: 1px solid #30394d; border-radius: 22px;
+      box-shadow: 0 20px 60px #0006;
+    }
+    h1 { margin: 0 0 10px; font-size: 27px; }
+    p { color: #b7c0d2; line-height: 1.55; }
+    #qrcode {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 230px; min-height: 230px; margin: 18px 0;
+      padding: 12px; background: white; border-radius: 14px;
+    }
+    #qrcode img, #qrcode canvas { display: block; }
+    .hint { font-size: 13px; color: #8e9bb3; }
+    #status { color: #ffd166; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Olvasd be a QR-kódot!</h1>
+    <p>Olvasd be a telefonod kamerájával, és megnyílik a hozzá tartozó mobiloldal.</p>
+    <div id="qrcode">QR-kód készítése…</div>
+    <p id="status"></p>
+    <p class="hint">A telefonnak és a számítógépnek ugyanazon a Wi-Fi-hálózaton kell lennie.</p>
+  </main>
+
+  <!-- A QR-kód generálásához internetkapcsolat szükséges. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    const mobileUrl = "http://192.168.1.2:8000/mobile.html";
+    const qrBox = document.getElementById("qrcode");
+
+    if (window.location.protocol === "file:") {
+      qrBox.textContent = "Indítsd el a weboldalt a leírásban szereplő szerverrel.";
+      document.getElementById("status").textContent =
+        "Ne közvetlenül a fájlt nyisd meg, hanem futtasd a helyi webszervert.";
+    } else if (typeof QRCode === "undefined") {
+      qrBox.textContent = "A QR-kód könyvtár nem töltődött be.";
+      document.getElementById("status").textContent = "Ellenőrizd az internetkapcsolatot.";
+    } else {
+      qrBox.innerHTML = "";
+      new QRCode(qrBox, {
+        text: mobileUrl,
+        width: 204,
+        height: 204,
+        colorDark: "#111111",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      document.getElementById("status").textContent = "Céloldal: " + mobileUrl;
+    }
+  </script>
+</body>
+</html>
