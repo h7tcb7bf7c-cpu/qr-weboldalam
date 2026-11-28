@@ -1,35 +1,126 @@
+
 <!DOCTYPE html>
 <html lang="hu">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Mobiloldal</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
-      margin: 0; min-height: 100vh; padding: 24px;
-      display: grid; place-items: center;
-      font-family: Arial, sans-serif; color: #f5f5f5;
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      font-family: Arial, sans-serif;
+      color: #f5f5f5;
       background: #10131b;
     }
+
     main {
-      width: min(100%, 520px); padding: 30px 24px; text-align: center;
-      background: #1a2030; border: 1px solid #30394d; border-radius: 22px;
+      width: min(100%, 520px);
+      padding: 30px 24px;
+      text-align: center;
+      background: #1a2030;
+      border: 1px solid #30394d;
+      border-radius: 22px;
     }
-    h1 { font-size: 29px; margin: 0 0 12px; }
+
+    h1 { font-size: 29px; }
+
     p { color: #b7c0d2; line-height: 1.6; }
-    button {
-      margin-top: 16px; padding: 13px 22px; border: 0; border-radius: 10px;
-      color: #10131b; background: #ffd166; font-size: 16px;
-      font-weight: bold; cursor: pointer;
+
+    #dorka {
+      width: 300px;
+      height: 550px;
+      max-width: 100%;
+      background: white;
+      margin: auto;
+      cursor: pointer;
+    }
+
+    #kep {
+      display: none;
+      width: 100%;
+    }
+
+    .info {
+      font-size: 12px;
+      color: #8e9bb3;
     }
   </style>
 </head>
+
 <body>
   <main>
-    <h1>Sikeresen beolvastad! 📱</h1>
-    <p>Ez a telefonon megnyíló oldal. Innen kezdhetjük el felépíteni azt a tartalmat és kinézetet, amit szeretnél.</p>
-    <button onclick="alert('Működik a mobiloldal!')">Teszt gomb</button>
+    <h1>Gomb 📱</h1>
+    <p>Meg fog jelenni valami</p>
+
+    <div id="dorka" onclick="kep()">
+      <img id="kep" src="dorka.JPEG" alt="">
+    </div>
+
+    <p class="info">
+      Az oldal a látogatás időpontját, valamint
+      az eszköz és böngésző típusát naplózza.
+    </p>
   </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    const SUPABASE_URL =
+      "https://nhmlibffxudxzzejrtoo.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_6oPfpKEkwbtM5dT1d6onoA_u7LD-80Y";
+
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    async function naplozas() {
+      const ua = navigator.userAgent;
+
+      let device = "Egyéb eszköz";
+
+      if (/Android|iPhone|iPad|iPod/i.test(ua)) {
+        device = "Mobiltelefon / tablet";
+      } else {
+        device = "Számítógép";
+      }
+
+      let browser = "Egyéb böngésző";
+
+      if (ua.includes("Edg/")) browser = "Edge";
+      else if (ua.includes("Chrome/")) browser = "Chrome";
+      else if (ua.includes("Firefox/")) browser = "Firefox";
+      else if (ua.includes("Safari/")) browser = "Safari";
+
+      const { error } = await db
+        .from("qr_scans")
+        .insert({
+          device: device,
+          browser: browser,
+          user_agent: ua
+        });
+
+      if (error) {
+        console.error("Naplózási hiba:", error.message);
+      } else {
+        console.log("Látogatás sikeresen rögzítve!");
+      }
+    }
+
+    naplozas();
+
+    function kep() {
+      document.getElementById("kep").style.display = "block";
+    }
+  </script>
 </body>
 </html>
