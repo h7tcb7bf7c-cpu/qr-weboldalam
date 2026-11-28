@@ -49,6 +49,15 @@ button {
   cursor: pointer;
 }
 
+button:hover {
+  opacity: 0.85;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 input {
   width: 100%;
   padding: 13px;
@@ -132,6 +141,10 @@ th {
   margin-top: 15px;
 }
 
+#loginStatus {
+  margin-top: 15px;
+}
+
 .error {
   color: #ff7777;
 }
@@ -147,13 +160,15 @@ th {
     <p class="muted">QR-beolvasási napló kezelése</p>
 
     <form id="loginForm">
-      <label>E-mail cím</label>
+      <label for="email">E-mail cím</label>
       <input id="email" type="email" required>
 
-      <label>Jelszó</label>
+      <label for="password">Jelszó</label>
       <input id="password" type="password" required>
 
-      <button type="submit">Bejelentkezés</button>
+      <button id="loginButton" type="submit">
+        Bejelentkezés
+      </button>
     </form>
 
     <p id="loginStatus"></p>
@@ -169,8 +184,10 @@ th {
 
       <div>
         <button onclick="loadLogs()">Frissítés ↻</button>
-<button onclick="deleteAll()" style="background:#ff7777;">Összes törlése</button>
-<button onclick="logout()">Kilépés</button>
+        <button onclick="deleteAll()" style="background:#ff7777;">
+          Összes törlése
+        </button>
+        <button onclick="logout()">Kilépés</button>
       </div>
     </header>
 
@@ -210,7 +227,7 @@ th {
               <th>Eszköz</th>
               <th>Böngésző</th>
               <th>Város</th>
-              <th>Ország</td>
+              <th>Ország</th>
               <th>Művelet</th>
             </tr>
           </thead>
@@ -244,72 +261,106 @@ let allLogs = [];
 const loginBox = document.getElementById("login");
 const dashboard = document.getElementById("dashboard");
 
+// BEJELENTKEZÉS
+
 document.getElementById("loginForm")
 .addEventListener("submit", async function(e) {
   e.preventDefault();
 
   const status = document.getElementById("loginStatus");
+  const button = document.getElementById("loginButton");
+
   status.textContent = "Bejelentkezés...";
+  status.className = "";
+  button.disabled = true;
 
-  const { error } = await db.auth.signInWithPassword({
-    email: document.getElementById("email").value,
-    password: document.getElementById("password").value
-  });
+  try {
+    const { error } = await db.auth.signInWithPassword({
+      email: document.getElementById("email").value.trim(),
+      password: document.getElementById("password").value
+    });
 
-  if (error) {
-    status.textContent = "Hibás belépési adatok!";
+    if (error) {
+      status.textContent = "Bejelentkezési hiba: " + error.message;
+      status.className = "error";
+      return;
+    }
+
+    status.textContent = "";
+    await checkLogin();
+
+  } catch (error) {
+    status.textContent = "Kapcsolódási hiba: " + error.message;
     status.className = "error";
-    return;
-  }
 
-  status.textContent = "";
-  await checkLogin();
+  } finally {
+    button.disabled = false;
+  }
 });
 
-async function checkLogin() {
-  const { data } = await db.auth.getSession();
+// BEJELENTKEZÉS ELLENŐRZÉSE
 
-  if (data.session) {
-    loginBox.style.display = "none";
-    dashboard.style.display = "block";
-    await loadLogs();
-  } else {
-    loginBox.style.display = "block";
-    dashboard.style.display = "none";
+async function checkLogin() {
+  try {
+    const { data, error } = await db.auth.getSession();
+
+    if (error) throw error;
+
+    if (data.session) {
+      loginBox.style.display = "none";
+      dashboard.style.display = "block";
+      await loadLogs();
+
+    } else {
+      loginBox.style.display = "block";
+      dashboard.style.display = "none";
+    }
+
+  } catch (error) {
+    console.error("Bejelentkezés ellenőrzési hiba:", error);
+    document.getElementById("loginStatus").textContent =
+      "Hiba: " + error.message;
   }
 }
+
+// NAPLÓ BETÖLTÉSE
 
 async function loadLogs() {
   const status = document.getElementById("status");
   status.textContent = "Adatok betöltése...";
 
-  const { data, error } = await db
-    .from("qr_scans")
-    .select("id, scanned_at, device, browser, city, country")
-    .order("scanned_at", { ascending: false });
+  try {
+    const { data, error } = await db
+      .from("qr_scans")
+      .select("id, scanned_at, device, browser, city, country")
+      .order("scanned_at", { ascending: false });
 
-  if (error) {
+    if (error) throw error;
+
+    allLogs = data || [];
+
+    document.getElementById("total").textContent =
+      allLogs.length;
+
+    document.getElementById("phones").textContent =
+      allLogs.filter(x =>
+        x.device === "Mobiltelefon / tablet"
+      ).length;
+
+    document.getElementById("computers").textContent =
+      allLogs.filter(x =>
+        x.device === "Számítógép"
+      ).length;
+
+    renderLogs();
+
+  } catch (error) {
     status.textContent = "Hiba: " + error.message;
-    return;
+    console.error(error);
   }
-
-  allLogs = data || [];
-
-  document.getElementById("total").textContent =
-    allLogs.length;
-
-  document.getElementById("phones").textContent =
-    allLogs.filter(x =>
-      x.device === "Mobiltelefon / tablet"
-    ).length;
-
-  document.getElementById("computers").textContent =
-    allLogs.filter(x =>
-      x.device === "Számítógép"
-    ).length;
-
-  renderLogs();
 }
+
+// NAPLÓ MEGJELENÍTÉSE
 
 function renderLogs() {
   const tbody = document.getElementById("logs");
@@ -325,58 +376,64 @@ function renderLogs() {
 
   filtered.forEach(item => {
     const date = new Date(item.scanned_at);
-
     const row = document.createElement("tr");
 
     const values = [
-  date.toLocaleDateString("hu-HU"),
-  date.toLocaleTimeString("hu-HU"),
-  item.device || "Ismeretlen",
-  item.browser || "Ismeretlen",
-  item.city || "Ismeretlen hely",
-  item.country || "Ismeretlen"
-];
+      date.toLocaleDateString("hu-HU"),
+      date.toLocaleTimeString("hu-HU"),
+      item.device || "Ismeretlen",
+      item.browser || "Ismeretlen",
+      item.city || "Ismeretlen hely",
+      item.country || "Ismeretlen"
+    ];
 
     values.forEach(value => {
-  const cell = document.createElement("td");
-  cell.textContent = value;
-  row.appendChild(cell);
-});
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.appendChild(cell);
+    });
 
-// Törlés gomb
-const deleteCell = document.createElement("td");
-const deleteButton = document.createElement("button");
+    // TÖRLÉS GOMB
 
-deleteButton.textContent = "Törlés";
-deleteButton.style.background = "#ff7777";
+    const deleteCell = document.createElement("td");
+    const deleteButton = document.createElement("button");
 
-deleteButton.onclick = async () => {
-  if (!confirm("Biztosan törlöd ezt a bejegyzést?")) return;
+    deleteButton.textContent = "Törlés";
+    deleteButton.style.background = "#ff7777";
 
-  const { error } = await db
-    .from("qr_scans")
-    .delete()
-    .eq("id", item.id);
+    deleteButton.onclick = async () => {
+      if (!confirm("Biztosan törlöd ezt a bejegyzést?")) {
+        return;
+      }
 
-  if (error) {
-    alert("Hiba történt: " + error.message);
-  } else {
-    await loadLogs();
-  }
-};
+      const { error } = await db
+        .from("qr_scans")
+        .delete()
+        .eq("id", item.id);
 
-deleteCell.appendChild(deleteButton);
-row.appendChild(deleteCell);
+      if (error) {
+        alert("Hiba történt: " + error.message);
+      } else {
+        await loadLogs();
+      }
+    };
 
-tbody.appendChild(row);
-});
+    deleteCell.appendChild(deleteButton);
+    row.appendChild(deleteCell);
 
-document.getElementById("status").textContent =
-  filtered.length + " beolvasás megjelenítve.";
+    tbody.appendChild(row);
+  });
+
+  document.getElementById("status").textContent =
+    filtered.length + " beolvasás megjelenítve.";
 }
-                   
+
+// ÖSSZES BEJEGYZÉS TÖRLÉSE
+
 async function deleteAll() {
-  if (!confirm("Biztosan törlöd az ÖSSZES beolvasást?")) return;
+  if (!confirm("Biztosan törlöd az ÖSSZES beolvasást?")) {
+    return;
+  }
 
   const { error } = await db
     .from("qr_scans")
@@ -390,14 +447,27 @@ async function deleteAll() {
     await loadLogs();
   }
 }
-  
+
+// KIJELENTKEZÉS
+
 async function logout() {
-  await db.auth.signOut();
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert("Kilépési hiba: " + error.message);
+    return;
+  }
+
   allLogs = [];
-  checkLogin();
+  document.getElementById("loginForm").reset();
+
+  await checkLogin();
 }
 
+// OLDAL INDÍTÁSA
+
 checkLogin();
+
 </script>
 
 </body>
