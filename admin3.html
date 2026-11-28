@@ -337,13 +337,37 @@ function renderLogs() {
 ];
 
     values.forEach(value => {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.appendChild(cell);
-    });
+  const cell = document.createElement("td");
+  cell.textContent = value;
+  row.appendChild(cell);
+});
 
-    tbody.appendChild(row);
-  });
+// Törlés gomb
+const deleteCell = document.createElement("td");
+const deleteButton = document.createElement("button");
+
+deleteButton.textContent = "Törlés";
+deleteButton.style.background = "#ff7777";
+
+deleteButton.onclick = async () => {
+  if (!confirm("Biztosan törlöd ezt a bejegyzést?")) return;
+
+  const { error } = await db
+    .from("qr_scans")
+    .delete()
+    .eq("id", item.id);
+
+  if (error) {
+    alert("Hiba történt: " + error.message);
+  } else {
+    await loadLogs();
+  }
+};
+
+deleteCell.appendChild(deleteButton);
+row.appendChild(deleteCell);
+
+tbody.appendChild(row);
 
   document.getElementById("status").textContent =
     filtered.length + " beolvasás megjelenítve.";
